@@ -1,0 +1,105 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compras do Restaurante</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Compras">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{--bg:#f4f6f9;--c:#fff;--t:#1b2635;--m:#6b7785;--p:#1f3a5f;--a:#c55a11;--ok:#2e7d32;--bad:#c62828;--l:#dde2e8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10151c;--c:#1a222d;--t:#e8edf3;--m:#97a3b1;--p:#7fb0e8;--a:#f0a060;--ok:#6fcf74;--bad:#ff8a80;--l:#2b3644;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151c;--c:#1a222d;--t:#e8edf3;--m:#97a3b1;--p:#7fb0e8;--a:#f0a060;--ok:#6fcf74;--bad:#ff8a80;--l:#2b3644;color-scheme:dark}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#app{padding:12px 12px 90px;max-width:640px;margin:0 auto}
+h1{font-size:19px;margin:4px 0 4px;color:var(--p)}.sub{font-size:13px;color:var(--m);margin-bottom:10px}
+.card{background:var(--c);border:1px solid var(--l);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.sm{font-size:12px;color:var(--m)}.b{font-weight:700}
+input,select{font:inherit;color:var(--t);background:var(--bg);border:1px solid var(--l);border-radius:10px;padding:10px;width:100%;box-sizing:border-box;min-height:46px}
+.g{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+button{font:inherit;min-height:46px;border:0;border-radius:10px;padding:0 14px;background:var(--p);color:var(--c);font-weight:700}
+button.s{background:var(--bg);color:var(--t);border:1px solid var(--l)}button.d{background:var(--bad);color:#fff}
+.tag{font-size:11px;font-weight:700;border-radius:20px;padding:2px 8px;background:var(--l);color:var(--t)}
+.bad{background:var(--bad);color:#fff}.warn{background:var(--a);color:#fff}.ok{background:var(--ok);color:#fff}
+.q{width:96px;text-align:right;font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--c);border-top:1px solid var(--l);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;background:none;color:var(--m);border-radius:0;font-size:11px;padding:6px 0;line-height:1.2}
+nav button.on{color:var(--p);box-shadow:inset 0 2px 0 var(--p)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--p);color:var(--c);padding:10px 16px;border-radius:20px;display:none;z-index:9}
+</style></head><body><div id="app"></div><div id="toast"></div><nav id="nav"></nav>
+<script>
+const K="restaurante-compras-v1",DS=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];let S,tab="req",edit=null,selD="";
+function load(){try{S=JSON.parse(localStorage.getItem(K))}catch(x){}S=S||{};S.p=S.p||[];S.c=S.c||[];S.r=S.r||[];S.cnt=S.cnt||{};S.cd=S.cd||"";S.man=S.man||{}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(x){toast("Não foi possível salvar neste navegador")}}
+const $=s=>document.querySelector(s),e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const dt=s=>new Date(s+"T12:00:00"),add=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
+const today=()=>iso(new Date()),br=s=>s.split("-").reverse().join("/"),fm=n=>(Math.round(n*100)/100).toLocaleString("pt-BR"),num=v=>parseFloat(String(v).replace(",","."));
+const sum=(p,a,b)=>S.c.reduce((t,x)=>x.p===p&&x.d>=a&&x.d<=b?t+x.q:t,0);
+function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",1800)}
+function calc(x,ref){const end=add(ref,-((dt(ref).getDay()+4)%7));let tot=0,w=0;
+ for(let k=1;k<=4;k++){const a=add(end,-7*k+1),b=add(end,-7*(k-1));if(S.c.some(y=>y.d>=a&&y.d<=b)){w++;tot+=sum(x.n,a,b)}}
+ const avg=w?tot/w:(x.est||x.des||0),seg=x.seg||0,has=S.cnt[x.n]!=null,fis=has?S.cnt[x.n]:0;
+ const pend=S.r.reduce((t,r)=>r.p===x.n&&!r.dr&&r.dp<ref?t+r.sol:t,0);
+ let f=Math.max(0,Math.round((avg+seg-fis-pend)*1e6)/1e6);f=x.mul>0?Math.ceil(f/x.mul-1e-9)*x.mul:Math.ceil(f*100-1e-9)/100;
+ const st=!has?["SEM CONTAGEM","warn"]:fis<=0?["SEM ESTOQUE","bad"]:fis<avg/5?["NÃO CHEGA ATÉ A ENTREGA","bad"]:f>0?["COMPRAR","warn"]:["OK","ok"];
+ return{avg,seg,fis,has,pend,sug:f,qtd:S.man[x.n]!=null?S.man[x.n]:f,st,w}}
+function req(){const d=selD||today(),m={};S.c.forEach(x=>{if(x.d===d)m[x.p]=x.q});
+ return `<h1>Requisição</h1><div class="sub">Lance o que saiu do estoque. Preencha só os itens usados e salve.</div>
+ <div class="row" style="margin-bottom:8px"><input type="date" id="d" value="${d}" style="flex:1"><button id="sv" style="flex:1">Salvar requisição</button></div><div class="sm" style="margin-bottom:8px">${DS[dt(d).getDay()]}, ${br(d)}</div>`+
+ (S.p.map(x=>`<div class="card row"><div><span class="b">${e(x.n)}</span> <span class="sm">${e(x.un)}</span></div><input class="q" inputmode="decimal" data-rq="${e(x.n)}" value="${m[x.n]!=null?fm(m[x.n]).replace(/\./g,""):""}" placeholder="0"></div>`).join("")||'<div class="card">Cadastre os produtos primeiro, na aba Produtos.</div>')}
+function cnt(){const n=S.p.filter(x=>S.cnt[x.n]!=null).length;
+ return `<h1>Contagem</h1><div class="sub">Quarta, fim do expediente: conte a loja e digite a quantidade de cada item.${S.cd?" Última contagem: "+br(S.cd)+".":""}</div><div class="card b">${n} de ${S.p.length} itens contados</div>`+
+ S.p.map(x=>`<div class="card row"><div><span class="b">${e(x.n)}</span> <span class="sm">${e(x.un)}</span></div><input class="q" inputmode="decimal" data-cnt="${e(x.n)}" value="${S.cnt[x.n]!=null?fm(S.cnt[x.n]).replace(/\./g,""):""}" placeholder="—"></div>`).join("")}
+function ped(){const ref=today(),R=S.p.map(x=>[x,calc(x,ref)]).sort((a,b)=>(b[1].qtd>0)-(a[1].qtd>0)||a[0].n.localeCompare(b[0].n)),n=R.filter(z=>z[1].qtd>0).length,miss=R.filter(z=>!z[1].has).length;
+ return `<h1>Pedido de quinta</h1><div class="sub">Pedido para a semana de segunda a sexta: consumo médio da semana + segurança − o que você contou − o que ainda vai chegar.</div>
+ <div class="card"><div class="b">${n} item(ns) a pedir</div>${miss?`<div class="sm" style="color:var(--bad)">${miss} item(ns) sem contagem. Faça a contagem antes de pedir.</div>`:""}
+ <div class="g" style="margin-top:8px"><button id="reg">Registrar pedido</button><button class="s" id="cp">Compartilhar lista</button></div></div>`+
+ R.map(([x,c])=>`<div class="card"><div class="row"><div><span class="b">${e(x.n)}</span><br><span class="tag ${c.st[1]}">${c.st[0]}</span></div>
+ <div class="row" style="gap:4px"><input class="q" inputmode="decimal" data-man="${e(x.n)}" value="${fm(c.qtd).replace(/\./g,"")}"><span class="sm">${e(x.un)}</span></div></div>
+ <div class="sm">Contado ${c.has?fm(c.fis):"—"} · Média da semana ${fm(c.avg)} · Segurança ${fm(c.seg)} · A chegar ${fm(c.pend)}${S.man[x.n]!=null&&S.man[x.n]!==c.sug?` · sugestão ${fm(c.sug)}`:""}</div></div>`).join("")}
+function rcb(){const pe=S.r.map((r,i)=>[r,i]).filter(z=>!z[0].dr),rc=S.r.map((r,i)=>[r,i]).filter(z=>z[0].dr).slice(-8).reverse(),u=n=>(S.p.find(x=>x.n===n)||{}).un||"";
+ return `<h1>Recebimento</h1><div class="sub">Sexta: confirme o que chegou. Se vier diferente, corrija a quantidade.</div>${pe.length?`<button id="all" style="width:100%;margin-bottom:8px">Chegou tudo conforme o pedido</button>`:""}`+
+ (pe.map(([r,i])=>`<div class="card"><div class="row"><div><span class="b">${e(r.p)}</span><div class="sm">Pedido ${br(r.dp)} · ${fm(r.sol)} ${e(u(r.p))}</div></div>
+ <div class="row" style="gap:4px"><input class="q" inputmode="decimal" id="rq${i}" value="${r.sol}"><button data-rec="${i}">OK</button></div></div></div>`).join("")||'<div class="card sm">Nenhum pedido pendente.</div>')+
+ (rc.length?'<div class="sub" style="margin-top:12px">Últimos recebidos</div>':"")+rc.map(([r])=>`<div class="card row"><div><span class="b">${e(r.p)}</span><div class="sm">${br(r.dr)} · pedido ${fm(r.sol)}</div></div><div class="b">${fm(r.q)} <span class="tag ${r.q<r.sol?"warn":"ok"}">${r.q<r.sol?"a menor":r.q>r.sol?"a maior":"ok"}</span></div></div>`).join("")}
+function prd(){const x=edit!==null&&edit>=0?S.p[edit]:{},u=["KG","G","L","ML","UN","CX","PCT","FD","DZ"],ed=edit!==null&&edit>=0;
+ const f=(i,l,v)=>`<label class="sm">${l}<input id="${i}" inputmode="decimal" value="${v||""}"></label>`;
+ return `<h1>Produtos</h1><div class="card"><div class="g"><label class="sm" style="grid-column:1/3">Nome<input id="fn" value="${e(x.n||"")}"></label>
+ <label class="sm">Unidade<select id="fu">${u.map(k=>`<option ${k===(x.un||"KG")?"selected":""}>${k}</option>`).join("")}</select></label>${f("fs","Estoque de segurança",x.seg)}${f("fx","Múltiplo de compra (opcional)",x.mul)}${f("fe","Consumo semanal estimado (só até ter histórico)",x.est||x.des)}</div>
+ <div class="g" style="margin-top:8px"><button id="sp">${ed?"Salvar alterações":"Adicionar produto"}</button>${ed?'<button class="s" id="nw">Cancelar</button>':""}</div>${ed?'<button class="d" id="dl" style="width:100%;margin-top:8px">Excluir produto</button>':""}</div>
+ <div class="sub">${S.p.length} produto(s) — toque para editar</div>`+S.p.map((p,i)=>`<div class="card row" data-ed="${i}"><div><span class="b">${e(p.n)}</span><div class="sm">${e(p.un)} · segurança ${fm(p.seg||0)}</div></div><span class="sm">editar</span></div>`).join("")+
+ `<div class="sub" style="margin-top:14px">Backup — os dados ficam só neste aparelho. Exporte de vez em quando.</div><div class="g"><button class="s" id="ex">Exportar</button><button class="s" id="im">Importar</button></div><input type="file" id="fl" accept=".json" style="display:none">`}
+function render(){$("#app").innerHTML={req,cnt,ped,rcb,prd}[tab]();
+ $("#nav").innerHTML=[["req","✎","Requisição"],["cnt","▤","Contagem"],["ped","🛒","Pedido"],["rcb","📦","Receber"],["prd","⚙","Produtos"]].map(z=>`<button data-t="${z[0]}" class="${tab===z[0]?"on":""}"><div style="font-size:18px">${z[1]}</div>${z[2]}</button>`).join("")}
+document.addEventListener("click",ev=>{const t=ev.target.closest("button,[data-ed]");if(!t)return;const D=t.dataset;
+ if(D.t){tab=D.t;return render()}
+ if(D.rec!==undefined){const r=S.r[+D.rec],q=num($("#rq"+D.rec).value);if(isNaN(q))return toast("Informe a quantidade");r.q=q;r.dr=today();save();toast("Recebido");return render()}
+ if(D.ed!==undefined){edit=+D.ed;return render()}
+ if(t.id==="sv"){const d=$("#d").value;if(!d)return toast("Informe a data");S.c=S.c.filter(x=>x.d!==d);document.querySelectorAll("[data-rq]").forEach(i=>{const q=num(i.value);if(q>0)S.c.push({d,p:i.dataset.rq,q})});selD=d;save();return toast("Requisição salva")}
+ if(t.id==="all"){S.r.forEach(r=>{if(!r.dr){r.dr=today();r.q=r.sol}});save();toast("Tudo recebido");return render()}
+ if(t.id==="reg"){const ref=today(),L=S.p.map(x=>[x,calc(x,ref).qtd]).filter(z=>z[1]>0);if(!L.length)return toast("Nada a pedir");
+  if(S.r.some(r=>r.dp===ref&&!r.dr)&&!confirm("Já existe pedido de hoje pendente. Registrar de novo?"))return;
+  L.forEach(([x,q])=>S.r.push({dp:ref,p:x.n,sol:q,dr:"",q:0}));S.man={};save();toast("Pedido registrado");tab="rcb";return render()}
+ if(t.id==="cp"){const ref=today(),tx="Pedido "+br(ref)+"\n"+S.p.map(x=>[x,calc(x,ref).qtd]).filter(z=>z[1]>0).map(z=>"• "+z[0].n+": "+fm(z[1])+" "+z[0].un).join("\n");
+  if(navigator.share)navigator.share({text:tx}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(tx).then(()=>toast("Lista copiada"));return}
+ if(t.id==="sp"){const n=$("#fn").value.trim();if(!n)return toast("Informe o nome");const g=i=>num($("#"+i).value)||0,ed=edit!==null&&edit>=0;
+  if(S.p.some((p,i)=>p.n===n&&i!==edit))return toast("Produto já cadastrado");
+  const o={n,un:$("#fu").value,seg:g("fs"),mul:g("fx"),est:g("fe")};
+  if(ed){const old=S.p[edit].n;if(old!==n){S.c.forEach(x=>{if(x.p===old)x.p=n});S.r.forEach(x=>{if(x.p===old)x.p=n});if(S.cnt[old]!=null){S.cnt[n]=S.cnt[old];delete S.cnt[old]}}S.p[edit]=o}else S.p.push(o);
+  edit=null;save();toast("Salvo");return render()}
+ if(t.id==="nw"){edit=null;return render()}
+ if(t.id==="dl"){const n=S.p[edit].n;if(confirm("Excluir "+n+" e seus lançamentos?")){S.p.splice(edit,1);S.c=S.c.filter(x=>x.p!==n);S.r=S.r.filter(x=>x.p!==n);delete S.cnt[n];edit=null;save();render()}return}
+ if(t.id==="ex"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download="backup-compras-"+today()+".json";a.click();return}
+ if(t.id==="im")return $("#fl").click()});
+document.addEventListener("change",ev=>{const t=ev.target,D=t.dataset;
+ if(t.id==="d"){selD=t.value;return render()}
+ if(D.cnt){const v=t.value.trim();if(v==="")delete S.cnt[D.cnt];else{S.cnt[D.cnt]=num(v);S.cd=today()}save();return render()}
+ if(D.man){const v=num(t.value);if(isNaN(v))delete S.man[D.man];else S.man[D.man]=v;save();return render()}
+ if(t.id==="fl"){const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(!Array.isArray(o.p))throw 0;const nm=new Set(S.p.map(p=>p.n));o.p.forEach(p=>{if(!nm.has(p.n))S.p.push(p)});(o.c||[]).forEach(x=>{if(!S.c.some(y=>y.d===x.d&&y.p===x.p))S.c.push(x)});(o.r||[]).forEach(x=>{if(!S.r.some(y=>y.dp===x.dp&&y.p===x.p))S.r.push(x)});Object.assign(S.cnt,o.cnt||{});if(o.cd&&o.cd>S.cd)S.cd=o.cd;load2();save();toast("Importado e somado aos dados atuais");render()}catch(x){toast("Arquivo inválido")}};r.readAsText(t.files[0])}});
+function load2(){S.c=S.c||[];S.r=S.r||[];S.cnt=S.cnt||{};S.man=S.man||{};S.cd=S.cd||""}
+load();render();
+if("serviceWorker"in navigator)addEventListener("load",()=>{try{navigator.serviceWorker.register("sw.js")}catch(x){}});
+</script></body></html>
